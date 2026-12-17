@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
 from .config import FIELDS, PRIORITIES, RANGES, THEMES, Item, log_error
 from .monitor import Quote
 from .notifications import post
+from .prediction import parse_prediction
 from .quotes import UnknownTicker
 from .widget import fmt
 
@@ -369,6 +371,78 @@ class Row(QWidget):
         self.deleteLater()
 
 
+class PredictionDialog(QDialog):
+    def __init__(self, manager):
+        super().__init__(manager)
+        self.manager = manager
+        self.setWindowTitle("예측 결과 가져오기")
+        self.resize(540, 460)
+        layout = QVBoxLayout(self)
+        layout.addWidget(
+            QLabel("모델 출력 전체를 붙여넣으세요. 등록된 종목의 기준값만 변경합니다.")
+        )
+        self.source = QPlainTextEdit()
+        layout.addWidget(self.source)
+        self.preview = QLabel()
+        self.preview.setTextFormat(Qt.PlainText)
+        layout.addWidget(self.preview)
+        buttons = QHBoxLayout()
+        layout.addLayout(buttons)
+        buttons.addStretch()
+        button(buttons, "취소", self.reject)
+        self.save = button(buttons, "기준값 저장", self.commit)
+        self.save.setEnabled(False)
+        self.source.textChanged.connect(self.refresh)
+
+    def refresh(self):
+        self.save.setEnabled(False)
+        try:
+            day, predictions = parse_prediction(self.source.toPlainText())
+        except ValueError as exc:
+            self.preview.setText(str(exc))
+            return
+        lines = [
+            f"예측일 {day} · 저장 즉시 적용",
+            "티커   /   하단   /   예상값   /   상단",
+        ]
+        self.changes = {}
+        for row in self.manager.rows:
+            item = row.item
+            if not item or item.ticker not in predictions:
+                continue
+            if any(w.isModified() for w in row.inputs[2:]):
+                self.preview.setText(
+                    f"{item.ticker}의 수정 중인 기준값을 먼저 저장하거나 취소하세요."
+                )
+                return
+            prices = predictions.pop(item.ticker)
+            self.changes[item.ticker] = replace(
+                item, **dict(zip(FIELDS, prices, strict=True))
+            )
+            lines.append(
+                "   /   ".join([item.ticker, *(f"{price:,f}" for price in prices)])
+            )
+        if predictions:
+            lines.append("미등록 종목 제외 · " + ", ".join(predictions))
+        self.preview.setText("\n".join(lines))
+        self.save.setEnabled(bool(self.changes))
+
+    def commit(self):
+        manager = self.manager
+        items = [self.changes.get(i.ticker, i) for i in manager.c.items]
+        if manager.c.apply(manager.c.s, items):
+            for row in manager.rows:
+                if row.item and row.item.ticker in self.changes:
+                    row.item = self.changes[row.item.ticker]
+                    for field, key in zip(row.inputs[2:], FIELDS, strict=True):
+                        field.setText(str(getattr(row.item, key)))
+                        field.setStyleSheet("")
+            manager.status.setText(
+                f"{len(self.changes)}개 종목의 예측 기준값을 저장했습니다."
+            )
+            self.accept()
+
+
 class Manager(QDialog):
     def __init__(self, c):
         super().__init__()
@@ -402,6 +476,7 @@ class Manager(QDialog):
         buttons = QHBoxLayout()
         box.addLayout(buttons)
         button(buttons, "＋ 종목 추가", lambda: self.add(None))
+        button(buttons, "예측 결과 가져오기", lambda: PredictionDialog(self).exec())
         buttons.addStretch()
         button(buttons, "닫기", self.reject)
         for i in c.items:
