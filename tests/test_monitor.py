@@ -39,6 +39,15 @@ def test_edges(prices, expected):
     assert [feed(w, p, i * 360) for i, p in enumerate(prices)] == expected
 
 
+def test_hidden_tracks_prices_without_alerts_or_cooldown():
+    w = Watch(item)
+    feed(w, 95)
+    hidden = replace(s, visible=False, ntfy=True, topic="test")
+    assert feed(w, 115, 1, hidden) == []
+    assert feed(w, 115, 2) == []
+    assert feed(w, 95, 3) == [FALL]
+
+
 def test_empty_and_independent():
     w = Watch(Item("A"))
     assert not feed(w, 80) and not feed(w, 120)

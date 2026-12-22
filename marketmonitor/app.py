@@ -233,7 +233,7 @@ class Controller(QObject):
             watches[i.ticker] = w
             if w.end and now >= w.end:
                 w.close()
-            if not s.alerts or not s.highlight:
+            if not s.visible or not s.alerts or not s.highlight:
                 w.yellow = 0
             if w.item != i:
                 self.notify(w, w.edit(i, now, s))

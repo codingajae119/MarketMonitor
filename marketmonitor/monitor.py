@@ -162,6 +162,9 @@ class Watch:
         cross, edge = compare(self.item, self.last, q, self.pending)
         self.last = q
         self.pending.clear()
+        if not s.visible:
+            self.yellow = 0
+            return []
         if boundary(self.item, q):
             self.yellow = 0
         elif cross and s.alerts and s.highlight:
