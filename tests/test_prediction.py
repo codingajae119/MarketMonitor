@@ -76,3 +76,28 @@ def test_import():
     assert manager.rows[2].item.lower_price == Decimal("103.91")
     manager.close()
     app.processEvents()
+
+
+@pytest.mark.parametrize("trend", ["역행", "중립"])
+def test_trend_prices(trend):
+    report = (
+        REPORT.replace("790.84", "813.95\n  - 주간 trend (m4_prob_up): 0.6094 (상승)")
+        .replace("53,670.00 (출처: naver_fchart)", "56,720.00\n  - trend 여부: 순행")
+        .replace("110.00 (출처: naver_fchart)", f"103.00\n  - trend 여부: {trend}")
+        .replace("122.42", "113.25")
+        .replace("112.89", "107.86")
+        .replace("103.91", "102.69")
+    )
+    _, prices, trends = parse_prediction(report)
+    assert trends == {"122630.KS": "순행", "252670.KS": trend}
+    assert prices["^KS200"] == tuple(map(Decimal, ("746.20", "780.46", "812.75")))
+    assert prices["122630.KS"] == tuple(
+        map(Decimal, ("47611.09", "52261.29", "56643.38"))
+    )
+    assert prices["252670.KS"] == tuple(map(Decimal, ("100.64", "107.86", "115.52")))
+    _, prices, _ = parse_prediction(report.replace("순행", trend))
+    assert prices["122630.KS"] == tuple(
+        map(Decimal, ("46658.87", "52261.29", "57776.25"))
+    )
+    with pytest.raises(ValueError, match="trend"):
+        parse_prediction(report.replace("순행", "오류"))

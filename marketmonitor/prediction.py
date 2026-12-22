@@ -1,10 +1,11 @@
 import re
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 
 def parse_prediction(text):
     sections = {}
+    trends = {}
     current = day = None
     for line in text.splitlines():
         line = line.strip()
@@ -28,6 +29,14 @@ def parse_prediction(text):
                 sections[current] = {}
         elif current and line.startswith("-"):
             label, _, value = line.partition(":")
+            if current.endswith(".KS") and re.fullmatch(
+                r"-\s*trend\s*여부\s*", label, re.I
+            ):
+                trend = value.strip()
+                if current in trends or trend not in ("순행", "역행", "중립"):
+                    raise ValueError(f"{current}의 trend 여부를 확인하세요.")
+                trends[current] = trend
+                continue
             key = re.search(r"\b(q25|mode|q75)\b", label)
             if not key:
                 continue
@@ -48,5 +57,11 @@ def parse_prediction(text):
             low, high = high, low
         if not 0 < low < values["mode"] < high:
             raise ValueError(f"{ticker}의 가격 범위와 순서를 확인하세요.")
+        if trends.get(ticker) in ("역행", "중립"):
+            try:
+                low = (low * Decimal("0.98")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                high = (high * Decimal("1.02")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            except InvalidOperation:
+                raise ValueError(f"{ticker}의 가격 범위를 확인하세요.") from None
         predictions[ticker] = (low, values["mode"], high)
-    return day, predictions
+    return day, predictions, trends

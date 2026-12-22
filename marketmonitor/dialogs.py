@@ -397,7 +397,7 @@ class PredictionDialog(QDialog):
     def refresh(self):
         self.save.setEnabled(False)
         try:
-            day, predictions = parse_prediction(self.source.toPlainText())
+            day, predictions, trends = parse_prediction(self.source.toPlainText())
         except ValueError as exc:
             self.preview.setText(str(exc))
             return
@@ -419,9 +419,13 @@ class PredictionDialog(QDialog):
             self.changes[item.ticker] = replace(
                 item, **dict(zip(FIELDS, prices, strict=True))
             )
-            lines.append(
-                "   /   ".join([item.ticker, *(f"{price:,f}" for price in prices)])
-            )
+            trend = trends.get(item.ticker)
+            label = item.ticker
+            if trend:
+                label += (
+                    f" ({trend})" if trend == "순행" else f" ({trend} · 상하단 2% 확대)"
+                )
+            lines.append("   /   ".join([label, *(f"{price:,f}" for price in prices)]))
         if predictions:
             lines.append("미등록 종목 제외 · " + ", ".join(predictions))
         self.preview.setText("\n".join(lines))
