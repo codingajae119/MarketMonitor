@@ -94,10 +94,8 @@ def test_trend_prices(trend):
     assert prices["122630.KS"] == tuple(
         map(Decimal, ("47611.09", "52261.29", "56643.38"))
     )
-    assert prices["252670.KS"] == tuple(map(Decimal, ("100.64", "107.86", "115.52")))
-    _, prices, _ = parse_prediction(report.replace("순행", trend))
-    assert prices["122630.KS"] == tuple(
-        map(Decimal, ("46658.87", "52261.29", "57776.25"))
-    )
+    assert prices["252670.KS"] == tuple(map(Decimal, ("102.69", "107.86", "113.25")))
+    _, updated, _ = parse_prediction(report.replace("순행", trend))
+    assert updated == prices
     with pytest.raises(ValueError, match="trend"):
         parse_prediction(report.replace("순행", "오류"))

@@ -1,6 +1,6 @@
 import re
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal
 
 
 def parse_prediction(text):
@@ -57,11 +57,5 @@ def parse_prediction(text):
             low, high = high, low
         if not 0 < low < values["mode"] < high:
             raise ValueError(f"{ticker}의 가격 범위와 순서를 확인하세요.")
-        if trends.get(ticker) in ("역행", "중립"):
-            try:
-                low = (low * Decimal("0.98")).quantize(Decimal("0.01"), ROUND_HALF_UP)
-                high = (high * Decimal("1.02")).quantize(Decimal("0.01"), ROUND_HALF_UP)
-            except InvalidOperation:
-                raise ValueError(f"{ticker}의 가격 범위를 확인하세요.") from None
         predictions[ticker] = (low, values["mode"], high)
     return day, predictions, trends

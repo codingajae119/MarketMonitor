@@ -420,11 +420,7 @@ class PredictionDialog(QDialog):
                 item, **dict(zip(FIELDS, prices, strict=True))
             )
             trend = trends.get(item.ticker)
-            label = item.ticker
-            if trend:
-                label += (
-                    f" ({trend})" if trend == "순행" else f" ({trend} · 상하단 2% 확대)"
-                )
+            label = f"{item.ticker} ({trend})" if trend else item.ticker
             lines.append("   /   ".join([label, *(f"{price:,f}" for price in prices)]))
         if predictions:
             lines.append("미등록 종목 제외 · " + ", ".join(predictions))
